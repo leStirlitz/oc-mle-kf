@@ -195,3 +195,91 @@ Everything in this repo is synthetic. We generated it for this assessment.
 - Registration numbers use a made-up `SYN-` format, so they can't be mistaken for real Companies Commission of
   Malaysia (SSM) numbers.
 - Your copy is public, so keep secrets, credentials and personal data out of it.
+
+---
+
+## Running this solution
+
+### Requirements
+
+Python 3.13+ (3.14 not required despite the pyproject.toml target — the solution is compatible with 3.13+).
+
+```bash
+pip install sqlite-vec fastapi uvicorn fastembed
+```
+
+The embedding model (`BAAI/bge-small-en-v1.5`, ~25 MB) is downloaded from HuggingFace on first run and cached locally. An internet connection is required the first time.
+
+### Step 1 — Populate the database
+
+```bash
+python consumer.py
+```
+
+This reads `data/feed.jsonl`, deduplicates by message_id, embeds each company's business description, and stores everything in `data/companies.db`.
+
+Expected output:
+```
+Feed: 2518 lines in data/feed.jsonl
+Loading embedding model 'BAAI/bge-small-en-v1.5' (downloads on first use)...
+Pass 1 complete — 1983 new upserts, 8 struck-off, 518 duplicates skipped, ...
+Embedding 1983 companies in batches of 32...
+  1983/1983 embedded
+Marked 8 companies as struck off.
+Done. Database now has 1975 active companies.
+```
+
+Re-running the consumer on the same feed is safe (idempotent) — already-processed messages are skipped.
+
+### Step 2 — Start the service
+
+```bash
+python service.py
+```
+
+The API is available at `http://localhost:8000`.
+
+### API
+
+#### Get similar companies
+
+```
+GET /companies/{registration_number}/similar?k=5
+```
+
+**Example:**
+
+```bash
+curl http://localhost:8000/companies/SYN-001777/similar?k=3
+```
+
+**Response:**
+
+```json
+[
+  {
+    "registrationNumber": "SYN-000719",
+    "companyName": "Sinar Bestari Manufacturing Enterprise",
+    "natureOfBusiness": "Precision machining of metal parts for electronics",
+    "state": "Kuala Lumpur",
+    "industry": "Manufacturing"
+  },
+  ...
+]
+```
+
+#### Health check
+
+```
+GET /health
+```
+
+Returns `{"status": "ok", "indexed_companies": 1975}`.
+
+#### Interactive docs
+
+FastAPI generates interactive documentation at `http://localhost:8000/docs`.
+
+### Infrastructure note
+
+The spec calls for RabbitMQ + Postgres/pgvector managed by Docker. This solution uses SQLite + sqlite-vec as a drop-in replacement with the same vector-search semantics. See `DESIGN.md` for the full rationale and what would change in a production deployment.

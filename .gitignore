@@ -6,3 +6,15 @@ __pycache__/
 .pyrefly/
 .env
 .DS_Store
+
+# Local database (populated by running consumer.py)
+data/companies.db
+data/companies.db-shm
+data/companies.db-wal
+
+# Test/dev helper scripts
+inspect_feed.py
+check_db.py
+check_db_out.txt
+api_test*.txt
+pkg_check.txt
