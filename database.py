@@ -124,9 +124,11 @@ def upsert_company(
         )
         company_id = cur.lastrowid
 
-    # Upsert the embedding (rowid matches companies.id)
+    # Upsert the embedding: delete existing row first (vec0 virtual tables
+    # do not support INSERT OR REPLACE), then insert the fresh vector.
+    conn.execute("DELETE FROM company_embeddings WHERE rowid = ?", (company_id,))
     conn.execute(
-        "INSERT OR REPLACE INTO company_embeddings (rowid, description_embedding) VALUES (?, ?)",
+        "INSERT INTO company_embeddings (rowid, description_embedding) VALUES (?, ?)",
         (company_id, sqlite_vec.serialize_float32(embedding)),
     )
 
